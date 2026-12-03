@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CryptoLab - Simulateur de Hachage & Chiffrement</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- CryptoJS pour les algorithmes étendus (MD5, RIPEMD160, SHA3, 3DES, RC4, etc.) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Polices Google Fonts (Inter & JetBrains Mono) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        cyber: {
+                            950: '#060913',
+                            900: '#0b1120',
+                            800: '#111827',
+                            700: '#1f2937',
+                            accent: '#10b981',
+                            cyan: '#06b6d4',
+                            purple: '#8b5cf6'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Personnalisation de la barre de défilement */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b1120;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1f2937;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #374151;
+        }
+        .tab-active {
+            border-bottom: 2px solid #10b981;
+            color: #10b981;
+            background: rgba(16, 185, 129, 0.08);
+        }
+        .bit-diff {
+            background-color: rgba(239, 68, 68, 0.35);
+            color: #fca5a5;
+            border-radius: 2px;
+            padding: 0 1px;
+        }
+        .bit-same {
+            color: #6ee7b7;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-cyber-950 text-slate-200 font-sans min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Toast Notification (Remplace alert()) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header -->
+    <header class="bg-cyber-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-emerald-500/10 border border-emerald-500/30 p-2 rounded-xl text-emerald-400">
+                        <i data-lucide="shield-check" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                            CryptoLab
+                            <span class="text-xs font-mono font-normal px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">v2.4 Client-Side</span>
+                        </h1>
+                        <p class="text-xs text-slate-400 hidden sm:block">Laboratoire interactif de hachage, cryptographie et analyse</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 text-xs text-slate-400">
+                    <span class="hidden md:flex items-center gap-1.5 bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700/60">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        Exécution 100% Locale (Web Crypto & CryptoJS)
+                    </span>
+                </div>
+            </div>
+
+            <!-- Navigation par Onglets -->
+            <nav class="flex overflow-x-auto no-scrollbar -mb-px space-x-1 sm:space-x-2" aria-label="Tabs">
+                <button onclick="switchTab('hashing')" id="tab-btn-hashing" class="tab-btn tab-active flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap rounded-t-lg transition-all text-slate-400 hover:text-slate-200">
+                    <i data-lucide="hash" class="w-4 h-4"></i>
+                    <span>1. Fonctions de Hachage</span>
+                </button>
+                <button onclick="switchTab('symmetric')" id="tab-btn-symmetric" class="tab-btn flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap rounded-t-lg transition-all text-slate-400 hover:text-slate-200">
+                    <i data-lucide="key-round" class="w-4 h-4"></i>
+                    <span>2. Chiffrement Symétrique</span>
+                </button>
+                <button onclick="switchTab('asymmetric')" id="tab-btn-asymmetric" class="tab-btn flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap rounded-t-lg transition-all text-slate-400 hover:text-slate-200">
+                    <i data-lucide="file-key-2" class="w-4 h-4"></i>
+                    <span>3. Asymétrique & Signatures</span>
+                </button>
+                <button onclick="switchTab('classical')" id="tab-btn-classical" class="tab-btn flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap rounded-t-lg transition-all text-slate-400 hover:text-slate-200">
+                    <i data-lucide="scroll-text" class="w-4 h-4"></i>
+                    <span>4. Chiffres Classiques</span>
+                </button>
+                <button onclick="switchTab('tools')" id="tab-btn-tools" class="tab-btn flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap rounded-t-lg transition-all text-slate-400 hover:text-slate-200">
+                    <i data-lucide="binary" class="w-4 h-4"></i>
+                    <span>5. Encodages & Entropie</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ===================================================================== -->
+        <!-- ONGLET 1 : FONCTIONS DE HACHAGE (HASHING)                             -->
+        <!-- ===================================================================== -->
+        <section id="panel-hashing" class="tab-panel animate-fade-in space-y-6">
+            <!-- Badge Pédagogique -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <div class="p-2 bg-cyan-500/10 text-cyan-400 rounded-lg mt-0.5">
+                        <i data-lucide="info" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-semibold text-white">Principe du Hachage Cryptographique (Fonction à sens unique)</h2>
+                        <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                            Une fonction de hachage transforme une donnée de taille arbitraire en une empreinte numérique (digest) de taille fixe. Elle est <strong>déterministe</strong>, <strong>irréversible</strong> et présente un fort <strong>effet avalanche</strong>.
+                        </p>
+                    </div>
+                </div>
+                <span class="px-2.5 py-1 text-xs font-mono bg-cyan-950 text-cyan-300 border border-cyan-800/60 rounded-md whitespace-nowrap">Intégrité & Empreintes</span>
+            </div>
+
+            <!-- Zone de Saisie & Options Salt / HMAC -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 bg-cyber-900 border border-slate-800 rounded-xl p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <label for="hash-input" class="text-sm font-medium text-slate-200 flex items-center gap-2">
+                            <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
+                            Texte d'entrée à hacher
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <span id="hash-char-count" class="text-xs font-mono text-slate-400">0 octets</span>
+                            <button onclick="document.getElementById('hash-input').value=''; updateAllHashes();" class="text-xs text-slate-400 hover:text-rose-400 transition-colors px-2 py-1 rounded bg-slate-800">Effacer</button>
+                        </div>
+                    </div>
+                    <textarea id="hash-input" rows="3" oninput="updateAllHashes()" placeholder="Saisissez votre texte ici pour calculer instantanément toutes les empreintes..." class="w-full bg-cyber-950 border border-slate-700/80 rounded-xl p-3.5 text-sm font-mono text-slate-100 focus:outline-none focus:border-emerald-500 transition-colors">Bonjour CryptoLab ! Sécurité 2026.</textarea>
+
+                    <!-- Options Salt & HMAC -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-800/80">
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                                    Sel (Salt) optionnel
+                                </label>
+                                <button onclick="generateRandomSalt()" class="text-[11px] text-emerald-400 hover:underline">Générer sel</button>
+                            </div>
+                            <input type="text" id="hash-salt" oninput="updateAllHashes()" placeholder="Ex: s3cr3t_s4lt_99" class="w-full bg-cyber-950 border border-slate-700/80 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                                    <i data-lucide="key" class="w-3.5 h-3.5 text-purple-400"></i>
+                                    Clé HMAC (Authentification)
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-400 cursor-pointer">
+                                    <input type="checkbox" id="hash-hmac-mode" onchange="updateAllHashes()" class="rounded bg-slate-800 border-slate-600 text-emerald-500 focus:ring-0">
+                                    Activer HMAC
+                                </label>
+                            </div>
+                            <input type="text" id="hash-hmac-key" oninput="updateAllHashes()" placeholder="Clé secrète HMAC..." class="w-full bg-cyber-950 border border-slate-700/80 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-purple-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Simulateur d'Effet Avalanche -->
+                <div class="bg-cyber-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                                <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+                                Test d'Effet Avalanche (SHA-256)
+                            </h3>
+                            <span id="avalanche-percent" class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">0.0% diff</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-3">Comparez l'empreinte du texte principal avec une variante légèrement modifiée (1 seul caractère changé) :</p>
+                        <input type="text" id="avalanche-input" oninput="updateAvalanche()" value="Bonjour CryptoLab ! Sécurité 2025." class="w-full bg-cyber-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-amber-500 mb-3">
+                    </div>
+                    <div class="bg-cyber-950 border border-slate-800 rounded-lg p-3 space-y-2">
+                        <div class="text-[11px] text-slate-400 flex justify-between">
+                            <span>Comparaison binaire (256 bits) :</span>
+                            <span id="avalanche-bits-count" class="font-mono text-slate-300">0 / 256 bits</span>
+                        </div>
+                        <div id="avalanche-visual" class="font-mono text-[10px] leading-tight break-all tracking-wider bg-slate-900/90 p-2 rounded border border-slate-800/80 max-h-24 overflow-y-auto">
+                            <!-- Bits générés dynamiquement -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tableau des Résultats de Hachage -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="hashes-grid">
+                <!-- Généré dynamiquement par JS -->
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ONGLET 2 : CHIFFREMENT SYMÉTRIQUE (SYMMETRIC ENCRYPTION)              -->
+        <!-- ===================================================================== -->
+        <section id="panel-symmetric" class="tab-panel hidden animate-fade-in space-y-6">
+            <!-- Badge Pédagogique -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <div class="p-2 bg-emerald-500/10 text-emerald-400 rounded-lg mt-0.5">
+                        <i data-lucide="lock" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-semibold text-white">Chiffrement Symétrique (Clé Secrète Unique)</h2>
+                        <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                            La même clé secrète est utilisée pour chiffrer et déchiffrer les données. Rapide et idéal pour de gros volumes. Les modes modernes comme <strong>AES-GCM</strong> assurent à la fois la confidentialité et l'authenticité (AEAD).
+                        </p>
+                    </div>
+                </div>
+                <span class="px-2.5 py-1 text-xs font-mono bg-emerald-950 text-emerald-300 border border-emerald-800/60 rounded-md whitespace-nowrap">Confidentialité & Vitesse</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Paramètres & Clés -->
+                <div class="bg-cyber-900 border border-slate-800 rounded-xl p-5 space-y-4">
+                    <h3 class="text-sm font-semibold text-white flex items-center gap-2 border-b border-slate-800 pb-3">
+                        <i data-lucide="sliders" class="w-4 h-4 text-emerald-400"></i>
+                        Configuration de l'Algorithme
+                    </h3>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Algorithme Symétrique</label>
+                        <select id="sym-algo" onchange="updateSymUI()" class="w-full bg-cyber-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                            <option value="AES-GCM">AES-GCM (256-bit • Web Crypto Natif • Recommandé)</option>
+                            <option value="AES-CBC">AES-CBC (256-bit • CryptoJS)</option>
+                            <option value="3DES">Triple DES / 3DES (192-bit • Hérité)</option>
+                            <option value="ChaCha20">ChaCha20 (Stream Cipher • Simulation Éducative)</option>
+                            <option value="RC4">RC4 (Stream Cipher • Obsolète / Vulnérable)</option>
+                            <option value="XOR">XOR Cipher (Masque binaire • Éducatif)</option>
+                        </select>
+                        <p id="sym-algo-desc" class="text-[11px] text-slate-400 mt-1.5">Standard actuel (NIST). Chiffrement authentifié résistant aux altérations.</p>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label class="text-xs font-medium text-slate-300">Clé Secrète (Passphrase ou Hex)</label>
+                            <button onclick="generateSymKey()" class="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
+                                <i data-lucide="refresh-cw" class="w-3 h-3"></i> Générer
+                            </button>
+                        </div>
+                        <input type="text" id="sym-key" value="MaCleSecreteSuperRobust2026!" class="w-full bg-cyber-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-amber-300 focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <div id="sym-iv-container">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label class="text-xs font-medium text-slate-300">Vecteur d'Initialisation (IV / Nonce Hex)</label>
+                            <button onclick="generateSymIV()" class="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1">
+                                <i data-lucide="shuffle" class="w-3 h-3"></i> Nouvel IV
+                            </button>
+                        </div>
+                        <input type="text" id="sym-iv" value="a1b2c3d4e5f60718293a4b5c" class="w-full bg-cyber-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
+                        <p class="text-[10px] text-slate-500 mt-1">12 octets (24 hex) pour AES-GCM, 16 octets (32 hex) pour AES-CBC.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Format de sortie du chiffré</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="sym-format" value="base64" checked class="peer sr-only">
+                                <div class="text-center py-2 text-xs font-mono rounded-lg border border-slate-700 bg-cyber-950 peer-checked:border-emerald-500 peer-checked:bg-emerald-500/10 peer-checked:text-emerald-400 transition-all">Base64</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="sym-format" value="hex" class="peer sr-only">
+                                <div class="text-center py-2 text-xs font-mono rounded-lg border border-slate-700 bg-cyber-950 peer-checked:border-emerald-500 peer-checked:bg-emerald-500/10 peer-checked:text-emerald-400 transition-all">Hexadécimal</div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Zone Entrée / Sortie Symétrique -->
+                <div class="lg:col-span-2 bg-cyber-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <label class="text-sm font-medium text-slate-200">Message Clair ou Texte Chiffré</label>
+                            <button onclick="swapSymTexts()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors">
+                                <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i> Inverser Entrée/Sortie
+                            </button>
+                        </div>
+                        <textarea id="sym-input" rows="4" placeholder="Entrez le message à chiffrer ou le texte chiffré à déchiffrer..." class="w-full bg-cyber-950 border border-slate-700 rounded-xl p-3.5 text-sm font-mono text-slate-100 focus:outline-none focus:border-emerald-500">Données confidentielles : Transfert bancaire #88492-FR approuvé.</textarea>
+                    </div>
+
+                    <div class="flex flex-wrap gap-3">
+                        <button onclick="runSymmetric('encrypt')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-900/20">
+                            <i data-lucide="lock" class="w-4 h-4"></i> Chiffrer le message
+                        </button>
+                        <button onclick="runSymmetric('decrypt')" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-medium py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-cyan-900/20">
+                            <i data-lucide="unlock" class="w-4 h-4"></i> Déchiffrer le texte
+                        </button>
+                    </div>
+
+                    <div class="space-y-2 pt-2 border-t border-slate-800">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-400">Résultat de l'opération :</span>
+                            <button onclick="copyFromElement('sym-output')" class="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copier le résultat
+                            </button>
+                        </div>
+                        <textarea id="sym-output" rows="4" readonly placeholder="Le résultat s'affichera ici..." class="w-full bg-cyber-950 border border-slate-800 rounded-xl p-3.5 text-sm font-mono text-emerald-300 focus:outline-none"></textarea>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ONGLET 3 : CHIFFREMENT ASYMÉTRIQUE & SIGNATURES                       -->
+        <!-- ===================================================================== -->
+        <section id="panel-asymmetric" class="tab-panel hidden animate-fade-in space-y-6">
+            <!-- Badge Pédagogique -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <div class="p-2 bg-purple-500/10 text-purple-400 rounded-lg mt-0.5">
+                        <i data-lucide="key-square" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-semibold text-white">Cryptographie Asymétrique (Biclé Publique / Privée)</h2>
+                        <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                            Utilise une paire de clés mathématiques. <strong>Chiffrement (RSA-OAEP)</strong> : tout le monde chiffre avec la clé publique, seul le détenteur de la clé privée déchiffre. <strong>Signature (ECDSA / RSA-PSS)</strong> : on signe avec la clé privée, tout le monde vérifie avec la clé publique.
+                        </p>
+                    </div>
+                </div>
+                <span class="px-2.5 py-1 text-xs font-mono bg-purple-950 text-purple-300 border border-purple-800/60 rounded-md whitespace-nowrap">Web Crypto API Native</span>
+            </div>
+
+            <!-- Génération des Clés -->
+            <div class="bg-cyber-900 border border-slate-800 rounded-xl p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <label class="text-sm font-medium text-white">Système Asymétrique :</label>
+                        <select id="asym-algo" onchange="resetAsymKeys()" class="bg-cyber-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-purple-500">
+                            <option value="RSA-OAEP">RSA-OAEP 2048-bit (Chiffrement / Déchiffrement)</option>
+                            <option value="ECDSA">ECDSA P-256 (Signature Numérique Elliptique)</option>
+                            <option value="RSA-PSS">RSA-PSS 2048-bit (Signature Numérique RSA)</option>
+                        </select>
+                    </div>
+                    <button id="btn-gen-asym" onclick="generateAsymKeyPair()" class="bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-purple-900/20">
+                        <i data-lucide="cpu" class="w-4 h-4"></i> Générer une Paire de Clés (PEM)
+                    </button>
+                </div>
+
+                <!-- Affichage des clés PEM -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+                                <i data-lucide="globe" class="w-3.5 h-3.5"></i> Clé Publique (Diffusable • SPKI PEM)
+                            </span>
+                            <button onclick="copyFromElement('asym-pub-pem')" class="text-[11px] text-slate-400 hover:text-white">Copier</button>
+                        </div>
+                        <textarea id="asym-pub-pem" rows="5" readonly placeholder="Cliquez sur 'Générer une Paire de Clés'..." class="w-full bg-cyber-950 border border-slate-800 rounded-xl p-3 text-[11px] font-mono text-emerald-300/90 focus:outline-none"></textarea>
+                    </div>
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span class="text-xs font-semibold text-rose-400 flex items-center gap-1.5">
+                                <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> Clé Privée (Confidentielle • PKCS#8 PEM)
+                            </span>
+                            <button onclick="copyFromElement('asym-priv-pem')" class="text-[11px] text-slate-400 hover:text-white">Copier</button>
+                        </div>
+                        <textarea id="asym-priv-pem" rows="5" readonly placeholder="Cliquez sur 'Générer une Paire de Clés'..." class="w-full bg-cyber-950 border border-slate-800 rounded-xl p-3 text-[11px] font-mono text-rose-300/90 focus:outline-none"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Zone d'Action Asymétrique (Chiffrement OU Signature selon algo) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-cyber-900 border border-slate-800 rounded-xl p-5 space-y-4">
+                    <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                        <i data-lucide="file-text" class="w-4 h-4 text-purple-400"></i>
+                        Message / Document à traiter
+                    </h3>
+                    <textarea id="asym-message" rows="4" class="w-full bg-cyber-950 border border-slate-700 rounded-xl p-3 text-sm font-mono text-slate-100 focus:outline-none focus:border-purple-500">Contrat #2026-99 : Accord validé entre Alice et Bob.</textarea>
+
+                    <!-- Boutons Mode Chiffrement (RSA-OAEP) -->
+                    <div id="asym-encrypt-controls" class="flex gap-3">
+                        <button onclick="asymEncrypt()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-all">
+                            <i data-lucide="lock" class="w-4 h-4"></i> Chiffrer (Clé Publique)
+                        </button>
+                        <button onclick="asymDecrypt()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-all">
+                            <i data-lucide="unlock" class="w-4 h-4"></i> Déchiffrer (Clé Privée)
+                        </button>
+                    </div>
+
+                    <!-- Boutons Mode Signature (ECDSA / RSA-PSS) -->
+                    <div id="asym-sign-controls" class="hidden flex gap-3">
+                        <button onclick="asymSign()" class="flex-1 bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-all">
+                            <i data-lucide="pen-tool" class="w-4 h-4"></i> Signer (Clé Privée)
+                        </button>
+                        <button onclick="asymVerify()" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-all">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i> Vérifier (Clé Publique)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-cyber-900 border border-slate-800 rounded-xl p-5 space-y-3 flex flex-col justify-between">
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center">
+                            <span id="asym-output-label" class="text-sm font-semibold text-white">Texte Chiffré / Signature (Base64)</span>
+                            <button onclick="copyFromElement('asym-output')" class="text-xs text-purple-400 hover:text-purple-300">Copier</button>
+                        </div>
+                        <textarea id="asym-output" rows="4" placeholder="Le texte chiffré ou la signature numérique apparaîtra ici..." class="w-full bg-cyber-950 border border-slate-700 rounded-xl p-3 text-xs font-mono text-purple-300 focus:outline-none focus:border-purple-500"></textarea>
+                    </div>
+                    <div id="asym-status-box" class="bg-cyber-950 border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-400 flex items-center gap-2">
+                        <i data-lucide="info" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                        <span>Générez d'abord une paire de clés pour commencer la simulation.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ONGLET 4 : CHIFFREMENTS CLASSIQUES & HISTORIQUES                      -->
+        <!-- ===================================================================== -->
+        <section id="panel-classical" class="tab-panel hidden animate-fade-in space-y-6">
+            <!-- Badge Pédagogique -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <div class="p-2 bg-amber-500/10 text-amber-400 rounded-lg mt-0.5">
+                        <i data-lucide="landmark" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-semibold text-white">Cryptographie Classique & Historique (Substitution & Transposition)</h2>
+                        <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                            Algorithmes historiques opérant sur les lettres de l'alphabet. Facilement cassables aujourd'hui par analyse fréquentielle ou force brute, mais fondamentaux pour comprendre l'histoire de la cryptanalyse.
+                        </p>
+                    </div>
+                </div>
+                <span class="px-2.5 py-1 text-xs font-mono bg-amber-950 text-amber-300 border border-amber-800/60 rounded-md whitespace-nowrap">Éducatif & Cryptanalyse</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Contrôles Classiques -->
+                <div class="bg-cyber-900 border border-slate-800 rounded-xl p-5 space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Choisir un Chiffre Historique</label>
+                        <select id="classic-algo" onchange="updateClassicUI()" class="w-full bg-cyber-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-amber-500">
+                            <option value="caesar">Chiffre de César (Décalage monoalphabétique)</option>
+                            <option value="vigenere">Chiffre de Vigenère (Polyalphabétique)</option>
+                            <option value="railfence">Transposition Rail Fence (Zigzag)</option>
+                            <option value="affine">Chiffre Affine (Fonction mathématique ax + b)</option>
+                            <option value="atbash">Chiffre Atbash (Alphabet inversé A↔Z)</option>
+                            <option value="rot13">ROT13 (Rotation de 13 positions)</option>
+                        </select>
+                    </div>
+
+                    <!-- Paramètre César -->
+                    <div id="param-caesar" class="space-y-2">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300">Décalage (Shift) :</span>
+                            <span id="caesar-shift-val" class="font-mono font-bold text-amber-400">3</span>
+                        </div>
+                        <input type="range" id="caesar-shift" min="1" max="25" value="3" oninput="document.getElementById('caesar-shift-val').textContent=this.value; runClassical();" class="w-full accent-amber-500 cursor-pointer">
+                    </div>
+
+                    <!-- Paramètre Vigenère -->
+                    <div id="param-vigenere" class="hidden space-y-1.5">
+                        <label class="block text-xs text-slate-300">Mot-clé alphabétique :</label>
+                        <input type="text" id="vigenere-key" value="SECRET" oninput="runClassical()" class="w-full bg-cyber-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono uppercase text-amber-300 focus:outline-none focus:border-amber-500">
+                    </div>
+
+                    <!-- Paramètre Rail Fence -->
+                    <div id="param-railfence" class="hidden space-y-2">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300">Nombre de rails :</span>
+                            <span id="rail-count-val" class="font-mono font-bold text-amber-400">3</span>
+                        </div>
+                        <input type="range" id="rail-count" min="2" max="8" value="3" oninput="document.getElementById('rail-count-val').textContent=this.value; runClassical();" class="w-full accent-amber-500 cursor-pointer">
+                    </div>
+
+                    <!-- Paramètre Affine -->
+                    <div id="param-affine" class="hidden grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-slate-300 mb-1">Coeff. a (premier avec 26)</label>
+                            <select id="affine-a" onchange="runClassical()" class="w-full bg-cyber-950 border border-slate-700 rounded-lg px-2 py-2 text-xs font-mono text-amber-300">
+                                <option value="1">1</option>
+                                <option value="3">3</option>
+                                <option value="5" selected>5</option>
+                                <option value="7">7</option>
+                                <option value="9">9</option>
+                                <option value="11">11</option>
+                                <option value="15">15</option>
+                                <option value="17">17</option>
+                                <option value="19">19</option>
+                                <option value="21">21</option>
+                                <option value="23">23</option>
+                                <option value="25">25</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-300 mb-1">Décalage b (0-25)</label>
+                            <input type="number" id="affine-b" min="0" max="25" value="8" oninput="runClassical()" class="w-full bg-cyber-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-mono text-amber-300">
+                        </div>
+                    </div>
+
+                    <!-- Mode Chiffrer / Déchiffrer -->
+                    <div class="pt-2">
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Direction</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="classic-dir" value="encrypt" checked onchange="runClassical()" class="peer sr-only">
+                                <div class="text-center py-2 text-xs font-medium rounded-lg border border-slate-700 bg-cyber-950 peer-checked:border-amber-500 peer-checked:bg-amber-500/10 peer-checked:text-amber-400 transition-all">Chiffrer</div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="classic-dir" value="decrypt" onchange="runClassical()" class="peer sr-only">
+                                <div class="text-center py-2 text-xs font-medium rounded-lg border border-slate-700 bg-cyber-950 peer-checked:border-amber-500 peer-checked:bg-amber-500/10 peer-checked:text-amber-400 transition-all">Déchiffrer</div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Entrée / Sortie & Visualisations -->
+                <div class="lg:col-span-2 bg-cyber-900 border border-slate-800 rounded-xl p-5 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1.5">Texte d'entrée</label>
+                            <textarea id="classic-input" rows="4" oninput="runClassical()" class="w-full bg-cyber-950 border border-slate-700 rounded-xl p-3 text-sm font-mono text-slate-100 focus:outline-none focus:border-amber-500">ALEA JACTA EST - LE SORT EN EST JETE</textarea>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs font-medium text-slate-300">Résultat transformé</label>
+                                <button onclick="copyFromElement('classic-output')" class="text-xs text-amber-400 hover:underline">Copier</button>
+                            </div>
+                            <textarea id="classic-output" rows="4" readonly class="w-full bg-cyber-950 border border-slate-800 rounded-xl p-3 text-sm font-mono text-amber-300 focus:outline-none"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Visualisation Spécifique (Force Brute César OU Zigzag Rail Fence) -->
+                    <div id="classic-extra-panel" class="bg-cyber-950 border border-slate-800 rounded-xl p-4">
+                        <h4 id="classic-extra-title" class="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                            <i data-lucide="eye" class="w-3.5 h-3.5"></i> Attaque par Force Brute (Les 25 décalages possibles)
+                        </h4>
+                        <div id="classic-extra-content" class="max-h-48 overflow-y-auto font-mono text-xs space-y-1 pr-2">
+                            <!-- Contenu dynamique -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ONGLET 5 : ENCODAGES & OUTILS (ENCODINGS & ENTROPY LAB)               -->
+        <!-- ===================================================================== -->
+        <section id="panel-tools" class="tab-panel hidden animate-fade-in space-y-6">
+            <!-- Badge Pédagogique -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <div class="p-2 bg-blue-500/10 text-blue-400 rounded-lg mt-0.5">
+                        <i data-lucide="cpu" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-semibold text-white">Encodage ≠ Chiffrement & Analyse d'Entropie</h2>
+                        <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                            L'<strong>encodage</strong> (Base64, Hex, Morse) vise à représenter des données pour le transport sans clé secrète : il n'offre aucune sécurité. L'<strong>entropie</strong> mesure l'imprévisibilité d'un mot de passe en bits.
+                        </p>
+                    </div>
+                </div>
+                <span class="px-2.5 py-1 text-xs font-mono bg-blue-950 text-blue-300 border border-blue-800/60 rounded-md whitespace-nowrap">Représentation & Sécurité</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Convertisseur Multi-Encodages -->
+                <div class="bg-cyber-900 border border-slate-800 rounded-xl p-5 space-y-4">
+                    <h3 class="text-sm font-semibold text-white flex items-center gap-2 border-b border-slate-800 pb-3">
+                        <i data-lucide="arrow-left-right" class="w-4 h-4 text-blue-400"></i>
+                        Convertisseur d'Encodages Universel
+                    </h3>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Texte source (UTF-8)</label>
+                        <input type="text" id="enc-input" value="CryptoLab 2026" oninput="updateEncodings()" class="w-full bg-cyber-950 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-blue-500">
+                    </div>
+
+                    <div class="space-y-3">
+                        <!-- Base64 -->
+                        <div class="bg-cyber-950 border border-slate-800 rounded-lg p-3">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-semibold text-blue-400">Base64</span>
+                                <button onclick="copyFromElement('enc-base64')" class="text-slate-400 hover:text-white">Copier</button>
+                            </div>
+                            <input type="text" id="enc-base64" readonly class="w-full bg-transparent text-xs font-mono text-slate-200 focus:outline-none">
+                        </div>
+
+                        <!-- Hexadécimal -->
+                        <div class="bg-cyber-950 border border-slate-800 rounded-lg p-3">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-semibold text-cyan-400">Hexadécimal (UTF-8 Bytes)</span>
+                                <button onclick="copyFromElement('enc-hex')" class="text-slate-400 hover:text-white">Copier</button>
+                            </div>
+                            <input type="text" id="enc-hex" readonly class="w-full bg-transparent text-xs font-mono text-slate-200 focus:outline-none">
+                        </div>
+
+                        <!-- Binaire -->
+                        <div class="bg-cyber-950 border border-slate-800 rounded-lg p-3">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-semibold text-emerald-400">Binaire (8-bit ASCII/UTF-8)</span>
+                                <button onclick="copyFromElement('enc-bin')" class="text-slate-400 hover:text-white">Copier</button>
+                            </div>
+                            <textarea id="enc-bin" rows="2" readonly class="w-full bg-transparent text-xs font-mono text-slate-200 focus:outline-none resize-none"></textarea>
+                        </div>
+
+                        <!-- URL Encode -->
+                        <div class="bg-cyber-950 border border-slate-800 rounded-lg p-3">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-semibold text-purple-400">URL Encode (Percent-Encoding)</span>
+                                <button onclick="copyFromElement('enc-url')" class="text-slate-400 hover:text-white">Copier</button>
+                            </div>
+                            <input type="text" id="enc-url" readonly class="w-full bg-transparent text-xs font-mono text-slate-200 focus:outline-none">
+                        </div>
+
+                        <!-- Code Morse -->
+                        <div class="bg-cyber-950 border border-slate-800 rounded-lg p-3">
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="font-semibold text-amber-400">Code Morse International</span>
+                                <button onclick="copyFromElement('enc-morse')" class="text-slate-400 hover:text-white">Copier</button>
+                            </div>
+                            <input type="text" id="enc-morse" readonly class="w-full bg-transparent text-xs font-mono text-amber-200 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Simulateur de Force Brute & Entropie -->
+                <div class="bg-cyber-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-5">
+                    <div class="space-y-4">
+                        <h3 class="text-sm font-semibold text-white flex items-center gap-2 border-b border-slate-800 pb-3">
+                            <i data-lucide="gauge" class="w-4 h-4 text-rose-400"></i>
+                            Analyseur d'Entropie & Temps de Craquage
+                        </h3>
+
+                        <div>
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs font-medium text-slate-300">Tester un mot de passe ou une clé</label>
+                                <button onclick="generateStrongPassword()" class="text-xs text-emerald-400 hover:underline">Générer mot de passe fort</button>
+                            </div>
+                            <input type="text" id="pwd-input" value="P@ssw0rd2026!" oninput="analyzePassword()" class="w-full bg-cyber-950 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-rose-500">
+                        </div>
+
+                        <!-- Jauge de robustesse -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between text-xs">
+                                <span id="pwd-strength-label" class="font-semibold text-amber-400">Robustesse : Moyenne</span>
+                                <span id="pwd-entropy-val" class="font-mono text-slate-300">0 bits d'entropie</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-cyber-950 rounded-full overflow-hidden border border-slate-800">
+                                <div id="pwd-strength-bar" class="h-full bg-amber-500 transition-all duration-300" style="width: 50%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Détails techniques -->
+                        <div class="grid grid-cols-2 gap-3 text-xs">
+                            <div class="bg-cyber-950 border border-slate-800 p-3 rounded-lg">
+                                <span class="text-slate-400 block mb-1">Taille de l'alphabet (Pool)</span>
+                                <span id="pwd-pool-size" class="font-mono font-bold text-white text-sm">0 caractères</span>
+                            </div>
+                            <div class="bg-cyber-950 border border-slate-800 p-3 rounded-lg">
+                                <span class="text-slate-400 block mb-1">Combinaisons possibles</span>
+                                <span id="pwd-combinations" class="font-mono font-bold text-cyan-400 text-sm">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Estimation temps de craquage -->
+                    <div class="bg-cyber-950 border border-slate-800 rounded-xl p-4 space-y-3">
+                        <h4 class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Estimation par Force Brute (Hash SHA-256 / GPU)</h4>
+                        <div class="space-y-2 text-xs">
+                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
+                                <span class="text-slate-400">Attaque en ligne (1 000 essais/s) :</span>
+                                <span id="crack-online" class="font-mono font-semibold text-emerald-400">-</span>
+                            </div>
+                            <div class="flex justify-between items-center py-1 border-b border-slate-800/60">
+                                <span class="text-slate-400">PC Gamer / GPU unique (10 Md/s) :</span>
+                                <span id="crack-gpu" class="font-mono font-semibold text-amber-400">-</span>
+                            </div>
+                            <div class="flex justify-between items-center py-1">
+                                <span class="text-slate-400">Supercalculateur / Ferme ASIC (1000 Md/s) :</span>
+                                <span id="crack-asic" class="font-mono font-semibold text-rose-400">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 bg-cyber-900/50 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <span>CryptoLab — Outil éducatif et de test cryptographique côté client.</span>
+            <span>Aucune donnée n'est transmise sur le réseau.</span>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- LOGIQUE JAVASCRIPT COMPLÈTE                                           -->
+    <!-- ===================================================================== -->
+    <script>
+        // Initialisation des icônes Lucide
+        lucide.createIcons();
+
+        // Système de notifications Toast (Remplace alert())
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+                error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+                info: 'bg-cyan-950/95 border-cyan-500/50 text-cyan-200'
+            };
+            const iconName = type === 'error' ? 'alert-circle' : (type === 'info' ? 'info' : 'check-circle');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.success}`;
+            toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons({ root: toast });
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Fonction de copie compatible iFrame (execCommand)
+        function copyText(text) {
+            if (!text) {
+                showToast("Rien à copier.", "info");
+                return;
+            }
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast("Copié dans le presse-papiers !");
+            } catch (err) {
+                showToast("Erreur lors de la copie.", "error");
+            }
+            document.body.removeChild(temp);
+        }
+
+        function copyFromElement(id) {
+            const el = document.getElementById(id);
+            copyText(el ? el.value : '');
+        }
+
+        // Navigation entre onglets
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('tab-active'));
+
+            document.getElementById(`panel-${tabId}`).classList.remove('hidden');
+            document.getElementById(`tab-btn-${tabId}`).classList.add('tab-active');
+        }
+
+        // =====================================================================
+        // 1. LOGIQUE FONCTIONS DE HACHAGE (HASHING)
+        // =====================================================================
+        // Calcul CRC32 & Adler-32 en pur JS
+        const crcTable = (() => {
+            let c, table = [];
+            for (let n = 0; n < 256; n++) {
+                c = n;
+                for (let k = 0; k < 8; k++) c = ((c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1));
+                table[n] = c;
+            }
+            return table;
+        })();
+
+        function computeCRC32(str) {
+            const bytes = new TextEncoder().encode(str);
+            let crc = 0 ^ (-1);
+            for (let i = 0; i < bytes.length; i++) {
+                crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 0xFF];
+            }
+            return ((crc ^ (-1)) >>> 0).toString(16).padStart(8, '0');
+        }
+
+        function computeAdler32(str) {
+            const bytes = new TextEncoder().encode(str);
+            let a = 1, b = 0;
+            const MOD_ADLER = 65521;
+            for (let i = 0; i < bytes.length; i++) {
+                a = (a + bytes[i]) % MOD_ADLER;
+                b = (b + a) % MOD_ADLER;
+            }
+            return (((b << 16) | a) >>> 0).toString(16).padStart(8, '0');
+        }
+
+        function generateRandomSalt() {
+            const arr = new Uint8Array(8);
+            crypto.getRandomValues(arr);
+            const hex = Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+            document.getElementById('hash-salt').value = hex;
+            updateAllHashes();
+        }
+
+        function updateAllHashes() {
+            const rawInput = document.getElementById('hash-input').value;
+            const salt = document.getElementById('hash-salt').value;
+            const isHmac = document.getElementById('hash-hmac-mode').checked;
+            const hmacKey = document.getElementById('hash-hmac-key').value;
+
+            const byteLen = new TextEncoder().encode(rawInput).length;
+            document.getElementById('hash-char-count').textContent = `${byteLen} octet${byteLen > 1 ? 's' : ''}`;
+
+            const dataToHash = salt ? `${salt}:${rawInput}` : rawInput;
+
+            const algorithms = [
+                {
+                    name: 'SHA-256',
+                    bits: '256 bits',
+                    level: 'Recommandé',
+                    badgeClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+                    desc: 'Standard industriel actuel (TLS, Bitcoin, certificats).',
+                    value: isHmac ? CryptoJS.HmacSHA256(dataToHash, hmacKey).toString() : CryptoJS.SHA256(dataToHash).toString()
+                },
+                {
+                    name: 'SHA-512',
+                    bits: '512 bits',
+                    level: 'Recommandé',
+                    badgeClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+                    desc: 'Très haute sécurité, optimal sur architectures 64-bit.',
+                    value: isHmac ? CryptoJS.HmacSHA512(dataToHash, hmacKey).toString() : CryptoJS.SHA512(dataToHash).toString()
+                },
+                {
+                    name: 'SHA-3 (Keccak-512)',
+                    bits: '512 bits',
+                    level: 'Sécurisé',
+                    badgeClass: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30',
+                    desc: 'Construction éponge moderne (alternative à SHA-2).',
+                    value: isHmac ? CryptoJS.HmacSHA3(dataToHash, hmacKey).toString() : CryptoJS.SHA3(dataToHash).toString()
+                },
+                {
+                    name: 'SHA-384',
+                    bits: '384 bits',
+                    level: 'Sécurisé',
+                    badgeClass: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30',
+                    desc: 'Version tronquée de SHA-512, utilisée en finance et gouvernements.',
+                    value: isHmac ? CryptoJS.HmacSHA384(dataToHash, hmacKey).toString() : CryptoJS.SHA384(dataToHash).toString()
+                },
+                {
+                    name: 'SHA-224',
+                    bits: '224 bits',
+                    level: 'Sécurisé',
+                    badgeClass: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30',
+                    desc: 'Version tronquée de SHA-256.',
+                    value: isHmac ? CryptoJS.HmacSHA224(dataToHash, hmacKey).toString() : CryptoJS.SHA224(dataToHash).toString()
+                },
+                {
+                    name: 'RIPEMD-160',
+                    bits: '160 bits',
+                    level: 'Faible',
+                    badgeClass: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+                    desc: 'Utilisé notamment pour générer les adresses Bitcoin.',
+                    value: isHmac ? CryptoJS.HmacRIPEMD160(dataToHash, hmacKey).toString() : CryptoJS.RIPEMD160(dataToHash).toString()
+                },
+                {
+                    name: 'SHA-1',
+                    bits: '160 bits',
+                    level: 'Obsolète',
+                    badgeClass: 'bg-rose-500/10 text-rose-400 border-rose-500/30',
+                    desc: 'Cassé par collisions pratiques (attaque SHAttered, 2017).',
+                    value: isHmac ? CryptoJS.HmacSHA1(dataToHash, hmacKey).toString() : CryptoJS.SHA1(dataToHash).toString()
+                },
+                {
+                    name: 'MD5',
+                    bits: '128 bits',
+                    level: 'Obsolète',
+                    badgeClass: 'bg-rose-500/10 text-rose-400 border-rose-500/30',
+                    desc: 'Vulnérable aux collisions en quelques millisecondes. Ne plus utiliser en sécurité.',
+                    value: isHmac ? CryptoJS.HmacMD5(dataToHash, hmacKey).toString() : CryptoJS.MD5(dataToHash).toString()
+                },
+                {
+                    name: 'CRC32 & Adler-32',
+                    bits: '32 bits',
+                    level: 'Checksum',
+                    badgeClass: 'bg-slate-700/60 text-slate-300 border-slate-600',
+                    desc: 'Sommes de contrôle non cryptographiques (détection d\'erreurs réseau/ZIP).',
+                    value: `CRC32: ${computeCRC32(dataToHash)}  |  Adler-32: ${computeAdler32(dataToHash)}`
+                }
+            ];
+
+            const grid = document.getElementById('hashes-grid');
+            grid.innerHTML = algorithms.map(algo => `
+                <div class="bg-cyber-900 border border-slate-800 hover:border-slate-700 rounded-xl p-4 transition-all flex flex-col justify-between gap-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-sm text-white">${isHmac && algo.level !== 'Checksum' ? 'HMAC-' : ''}${algo.name}</span>
+                            <span class="text-[11px] font-mono text-slate-500">${algo.bits}</span>
+                        </div>
+                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full border ${algo.badgeClass}">${algo.level}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400">${algo.desc}</p>
+                    <div class="flex items-center gap-2 bg-cyber-950 border border-slate-800/90 rounded-lg p-2.5">
+                        <code class="text-xs font-mono text-emerald-300 break-all flex-1 select-all">${algo.value}</code>
+                        <button onclick="copyText('${algo.value.replace(/'/g, "\\'")}')" title="Copier l'empreinte" class="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors shrink-0">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            lucide.createIcons({ root: grid });
+            updateAvalanche();
+        }
+
+        function hexToBinary(hex) {
+            return hex.split('').map(c => parseInt(c, 16).toString(2).padStart(4, '0')).join('');
+        }
+
+        function updateAvalanche() {
+            const text1 = document.getElementById('hash-input').value;
+            const text2 = document.getElementById('avalanche-input').value;
+
+            const h1 = CryptoJS.SHA256(text1).toString();
+            const h2 = CryptoJS.SHA256(text2).toString();
+
+            const b1 = hexToBinary(h1);
+            const b2 = hexToBinary(h2);
+
+            let diffCount = 0;
+            let visualHTML = '';
+
+            for (let i = 0; i < b1.length; i++) {
+                if (b1[i] !== b2[i]) {
+                    diffCount++;
+                    visualHTML += `<span class="bit-diff">${b2[i]}</span>`;
+                } else {
+                    visualHTML += `<span class="bit-same">${b2[i]}</span>`;
+                }
+            }
+
+            const pct = ((diffCount / 256) * 100).toFixed(1);
+            document.getElementById('avalanche-percent').textContent = `${pct}% diff`;
+            document.getElementById('avalanche-bits-count').textContent = `${diffCount} / 256 bits modifiés`;
+            document.getElementById('avalanche-visual').innerHTML = visualHTML;
+        }
+
+        // =====================================================================
+        // 2. LOGIQUE CHIFFREMENT SYMÉTRIQUE
+        // =====================================================================
+        function updateSymUI() {
+            const algo = document.getElementById('sym-algo').value;
+            const descMap = {
+                'AES-GCM': 'Standard actuel (NIST). Chiffrement authentifié par blocs 256-bit (Web Crypto API).',
+                'AES-CBC': 'Mode historique par enchaînement de blocs (Cipher Block Chaining) avec padding PKCS7.',
+                '3DES': 'Applique DES trois fois de suite. Obsolète et lent, remplacé par AES.',
+                'ChaCha20': 'Chiffrement par flot moderne conçu par D.J. Bernstein (utilisé dans TLS 1.3 / WireGuard).',
+                'RC4': 'Chiffrement par flot historique (WEP/SSL). Fortement vulnérable et banni.',
+                'XOR': 'Opération logique OU-Exclusif bit à bit avec la clé répétée. Base de tout chiffrement moderne.'
+            };
+            document.getElementById('sym-algo-desc').textContent = descMap[algo] || '';
+            const ivContainer = document.getElementById('sym-iv-container');
+            ivContainer.style.display = (algo === 'RC4' || algo === 'XOR') ? 'none' : 'block';
+        }
+
+        function generateSymKey() {
+            const arr = new Uint8Array(16);
+            crypto.getRandomValues(arr);
+            document.getElementById('sym-key').value = Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+            showToast("Nouvelle clé secrète générée !");
+        }
+
+        function generateSymIV() {
+            const algo = document.getElementById('sym-algo').value;
+            const len = algo === 'AES-GCM' ? 12 : 16;
+            const arr = new Uint8Array(len);
+            crypto.getRandomValues(arr);
+            document.getElementById('sym-iv').value = Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+            showToast("Nouveau vecteur d'initialisation (IV) généré !");
+        }
+
+        function swapSymTexts() {
+            const inp = document.getElementById('sym-input');
+            const out = document.getElementById('sym-output');
+            const tmp = inp.value;
+            inp.value = out.value;
+            out.value = tmp;
+        }
+
+        function bufToHex(buffer) {
+            return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        function hexToBuf(hex) {
+            const clean = hex.replace(/[^0-9a-fA-F]/g, '');
+            const bytes = new Uint8Array(clean.length / 2);
+            for (let i = 0; i < bytes.length; i++) {
+                bytes[i] = parseInt(clean.substr(i * 2, 2), 16);
+            }
+            return bytes;
+        }
+
+        function bufToBase64(buffer) {
+            let binary = '';
+            const bytes = new Uint8Array(buffer);
+            for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+            return window.btoa(binary);
+        }
+
+        function base64ToBuf(base64) {
+            const binary = window.atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            return bytes;
+        }
+
+        // Simulation ChaCha20 éducative via flux SHA-256 CTR déterministe
+        function chacha20StreamXor(dataBytes, keyStr, ivStr) {
+            const out = new Uint8Array(dataBytes.length);
+            let blockIdx = 0;
+            for (let i = 0; i < dataBytes.length; i += 32) {
+                const keystreamHex = CryptoJS.SHA256(`${keyStr}|${ivStr}|${blockIdx++}`).toString();
+                const ksBytes = hexToBuf(keystreamHex);
+                for (let j = 0; j < 32 && (i + j) < dataBytes.length; j++) {
+                    out[i + j] = dataBytes[i + j] ^ ksBytes[j];
+                }
+            }
+            return out;
+        }
+
+        async function runSymmetric(mode) {
+            const algo = document.getElementById('sym-algo').value;
+            const keyStr = document.getElementById('sym-key').value;
+            const ivHex = document.getElementById('sym-iv').value;
+            const input = document.getElementById('sym-input').value;
+            const format = document.querySelector('input[name="sym-format"]:checked').value;
+            const outputEl = document.getElementById('sym-output');
+
+            if (!keyStr) {
+                showToast("Veuillez saisir une clé secrète.", "error");
+                return;
+            }
+
+            try {
+                // 1. AES-GCM via Web Crypto API Native
+                if (algo === 'AES-GCM') {
+                    // Dérivation d'une clé 256-bit via SHA-256
+                    const keyHash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(keyStr));
+                    const cryptoKey = await crypto.subtle.importKey('raw', keyHash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+
+                    let ivBytes = hexToBuf(ivHex);
+                    if (ivBytes.length < 12) {
+                        const padded = new Uint8Array(12);
+                        padded.set(ivBytes);
+                        ivBytes = padded;
+                    } else {
+                        ivBytes = ivBytes.slice(0, 12);
+                    }
+
+                    if (mode === 'encrypt') {
+                        const encoded = new TextEncoder().encode(input);
+                        const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: ivBytes }, cryptoKey, encoded);
+                        outputEl.value = format === 'hex' ? bufToHex(cipherBuf) : bufToBase64(cipherBuf);
+                        showToast("Chiffrement AES-GCM réussi !");
+                    } else {
+                        const cipherBytes = format === 'hex' ? hexToBuf(input.trim()) : base64ToBuf(input.trim());
+                        const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ivBytes }, cryptoKey, cipherBytes);
+                        outputEl.value = new TextDecoder().decode(plainBuf);
+                        showToast("Déchiffrement AES-GCM authentifié !");
+                    }
+                    return;
+                }
+
+                // 2. AES-CBC & 3DES via CryptoJS
+                if (algo === 'AES-CBC' || algo === '3DES') {
+                    const keyWA = CryptoJS.SHA256(keyStr);
+                    const ivWA = CryptoJS.enc.Hex.parse(ivHex.padEnd(32, '0').slice(0, 32));
+                    const engine = algo === 'AES-CBC' ? CryptoJS.AES : CryptoJS.TripleDES;
+
+                    if (mode === 'encrypt') {
+                        const encrypted = engine.encrypt(input, keyWA, { iv: ivWA, mode: CryptoJS.mode.CBC, padding: CryptoJS.pad.Pkcs7 });
+                        outputEl.value = format === 'hex'
+                            ? encrypted.ciphertext.toString(CryptoJS.enc.Hex)
+                            : encrypted.ciphertext.toString(CryptoJS.enc.Base64);
+                        showToast(`Chiffrement ${algo} effectué !`);
+                    } else {
+                        const cipherParams = CryptoJS.lib.CipherParams.create({
+                            ciphertext: format === 'hex' ? CryptoJS.enc.Hex.parse(input.trim()) : CryptoJS.enc.Base64.parse(input.trim())
+                        });
+                        const decrypted = engine.decrypt(cipherParams, keyWA, { iv: ivWA, mode: CryptoJS.mode.CBC, padding: CryptoJS.pad.Pkcs7 });
+                        const res = decrypted.toString(CryptoJS.enc.Utf8);
+                        if (!res) throw new Error("Clé ou IV invalide");
+                        outputEl.value = res;
+                        showToast(`Déchiffrement ${algo} réussi !`);
+                    }
+                    return;
+                }
+
+                // 3. RC4 via CryptoJS
+                if (algo === 'RC4') {
+                    if (mode === 'encrypt') {
+                        const encrypted = CryptoJS.RC4.encrypt(input, keyStr);
+                        outputEl.value = format === 'hex'
+                            ? encrypted.ciphertext.toString(CryptoJS.enc.Hex)
+                            : encrypted.ciphertext.toString(CryptoJS.enc.Base64);
+                        showToast("Chiffrement RC4 effectué !");
+                    } else {
+                        const cipherParams = CryptoJS.lib.CipherParams.create({
+                            ciphertext: format === 'hex' ? CryptoJS.enc.Hex.parse(input.trim()) : CryptoJS.enc.Base64.parse(input.trim())
+                        });
+                        const decrypted = CryptoJS.RC4.decrypt(cipherParams, keyStr);
+                        const res = decrypted.toString(CryptoJS.enc.Utf8);
+                        if (!res) throw new Error("Erreur de déchiffrement RC4");
+                        outputEl.value = res;
+                        showToast("Déchiffrement RC4 réussi !");
+                    }
+                    return;
+                }
+
+                // 4. ChaCha20 (Stream Cipher simulé)
+                if (algo === 'ChaCha20') {
+                    if (mode === 'encrypt') {
+                        const dataBytes = new TextEncoder().encode(input);
+                        const resBytes = chacha20StreamXor(dataBytes, keyStr, ivHex);
+                        outputEl.value = format === 'hex' ? bufToHex(resBytes) : bufToBase64(resBytes);
+                        showToast("Chiffrement ChaCha20 effectué !");
+                    } else {
+                        const cipherBytes = format === 'hex' ? hexToBuf(input.trim()) : base64ToBuf(input.trim());
+                        const plainBytes = chacha20StreamXor(cipherBytes, keyStr, ivHex);
+                        outputEl.value = new TextDecoder().decode(plainBytes);
+                        showToast("Déchiffrement ChaCha20 réussi !");
+                    }
+                    return;
+                }
+
+                // 5. XOR Cipher
+                if (algo === 'XOR') {
+                    const keyBytes = new TextEncoder().encode(keyStr);
+                    if (mode === 'encrypt') {
+                        const dataBytes = new TextEncoder().encode(input);
+                        const out = dataBytes.map((b, i) => b ^ keyBytes[i % keyBytes.length]);
+                        outputEl.value = format === 'hex' ? bufToHex(out) : bufToBase64(out);
+                        showToast("Chiffrement XOR appliqué !");
+                    } else {
+                        const cipherBytes = format === 'hex' ? hexToBuf(input.trim()) : base64ToBuf(input.trim());
+                        const out = cipherBytes.map((b, i) => b ^ keyBytes[i % keyBytes.length]);
+                        outputEl.value = new TextDecoder().decode(out);
+                        showToast("Déchiffrement XOR appliqué !");
+                    }
+                }
+            } catch (err) {
+                outputEl.value = "";
+                showToast("Échec de l'opération : vérifiez la clé, l'IV ou le format du texte.", "error");
+            }
+        }
+
+        // =====================================================================
+        // 3. LOGIQUE CHIFFREMENT ASYMÉTRIQUE & SIGNATURES (WEB CRYPTO API)
+        // =====================================================================
+        let currentAsymKeyPair = null;
+
+        function arrayBufferToPem(buffer, label) {
+            const base64 = bufToBase64(buffer);
+            const lines = base64.match(/.{1,64}/g) || [];
+            return `-----BEGIN ${label}-----\n${lines.join('\n')}\n-----END ${label}-----`;
+        }
+
+        function resetAsymKeys() {
+            currentAsymKeyPair = null;
+            document.getElementById('asym-pub-pem').value = '';
+            document.getElementById('asym-priv-pem').value = '';
+            document.getElementById('asym-output').value = '';
+
+            const algo = document.getElementById('asym-algo').value;
+            const encControls = document.getElementById('asym-encrypt-controls');
+            const signControls = document.getElementById('asym-sign-controls');
+            const outLabel = document.getElementById('asym-output-label');
+
+            if (algo === 'RSA-OAEP') {
+                encControls.classList.remove('hidden');
+                signControls.classList.add('hidden');
+                outLabel.textContent = 'Message Chiffré RSA-OAEP (Base64)';
+            } else {
+                encControls.classList.add('hidden');
+                signControls.classList.remove('hidden');
+                outLabel.textContent = `Signature Numérique ${algo} (Base64)`;
+            }
+            setAsymStatus("Sélection modifiée. Cliquez sur 'Générer une Paire de Clés'.", "info");
+        }
+
+        function setAsymStatus(msg, type = 'info') {
+            const box = document.getElementById('asym-status-box');
+            const styles = {
+                info: 'border-slate-800 text-slate-400',
+                success: 'border-emerald-500/40 bg-emerald-950/30 text-emerald-300',
+                error: 'border-rose-500/40 bg-rose-950/30 text-rose-300'
+            };
+            box.className = `bg-cyber-950 border rounded-xl p-3 text-xs font-mono flex items-center gap-2 ${styles[type] || styles.info}`;
+            box.innerHTML = `<i data-lucide="${type === 'error' ? 'x-circle' : (type === 'success' ? 'check-circle' : 'info')}" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+            lucide.createIcons({ root: box });
+        }
+
+        async function generateAsymKeyPair() {
+            const algo = document.getElementById('asym-algo').value;
+            const btn = document.getElementById('btn-gen-asym');
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Génération en cours...`;
+            lucide.createIcons({ root: btn });
+
+            try {
+                if (algo === 'RSA-OAEP') {
+                    currentAsymKeyPair = await crypto.subtle.generateKey(
+                        { name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+                        true,
+                        ['encrypt', 'decrypt']
+                    );
+                } else if (algo === 'ECDSA') {
+                    currentAsymKeyPair = await crypto.subtle.generateKey(
+                        { name: 'ECDSA', namedCurve: 'P-256' },
+                        true,
+                        ['sign', 'verify']
+                    );
+                } else if (algo === 'RSA-PSS') {
+                    currentAsymKeyPair = await crypto.subtle.generateKey(
+                        { name: 'RSA-PSS', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+                        true,
+                        ['sign', 'verify']
+                    );
+                }
+
+                const pubSpki = await crypto.subtle.exportKey('spki', currentAsymKeyPair.publicKey);
+                const privPkcs8 = await crypto.subtle.exportKey('pkcs8', currentAsymKeyPair.privateKey);
+
+                document.getElementById('asym-pub-pem').value = arrayBufferToPem(pubSpki, 'PUBLIC KEY');
+                document.getElementById('asym-priv-pem').value = arrayBufferToPem(privPkcs8, 'PRIVATE KEY');
+
+                setAsymStatus(`Paire de clés ${algo} générée avec succès en mémoire.`, "success");
+                showToast(`Paire de clés ${algo} prête !`);
+            } catch (e) {
+                setAsymStatus("Erreur lors de la génération des clés : " + e.message, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="cpu" class="w-4 h-4"></i> Générer une Paire de Clés (PEM)`;
+                lucide.createIcons({ root: btn });
+            }
+        }
+
+        async function asymEncrypt() {
+            if (!currentAsymKeyPair) return showToast("Générez d'abord une paire de clés RSA-OAEP.", "error");
+            try {
+                const msg = document.getElementById('asym-message').value;
+                const encoded = new TextEncoder().encode(msg);
+                const cipher = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, currentAsymKeyPair.publicKey, encoded);
+                document.getElementById('asym-output').value = bufToBase64(cipher);
+                setAsymStatus("Message chiffré avec la clé publique RSA-OAEP.", "success");
+            } catch (e) {
+                setAsymStatus("Erreur de chiffrement (message trop long pour RSA-2048, max ~190 octets).", "error");
+            }
+        }
+
+        async function asymDecrypt() {
+            if (!currentAsymKeyPair) return showToast("Générez d'abord une paire de clés RSA-OAEP.", "error");
+            try {
+                const cipherB64 = document.getElementById('asym-output').value.trim();
+                const cipherBuf = base64ToBuf(cipherB64);
+                const plainBuf = await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, currentAsymKeyPair.privateKey, cipherBuf);
+                const decryptedText = new TextDecoder().decode(plainBuf);
+                document.getElementById('asym-message').value = decryptedText;
+                setAsymStatus("Déchiffrement réussi avec la clé privée ! Texte restauré.", "success");
+                showToast("Message déchiffré !");
+            } catch (e) {
+                setAsymStatus("Échec du déchiffrement : texte chiffré invalide ou mauvaise clé.", "error");
+            }
+        }
+
+        async function asymSign() {
+            if (!currentAsymKeyPair) return showToast("Générez d'abord une paire de clés.", "error");
+            const algo = document.getElementById('asym-algo').value;
+            try {
+                const msg = document.getElementById('asym-message').value;
+                const encoded = new TextEncoder().encode(msg);
+                const signParams = algo === 'ECDSA'
+                    ? { name: 'ECDSA', hash: { name: 'SHA-256' } }
+                    : { name: 'RSA-PSS', saltLength: 32 };
+
+                const signature = await crypto.subtle.sign(signParams, currentAsymKeyPair.privateKey, encoded);
+                document.getElementById('asym-output').value = bufToBase64(signature);
+                setAsymStatus(`Document signé numériquement avec la clé privée (${algo}).`, "success");
+            } catch (e) {
+                setAsymStatus("Erreur lors de la signature : " + e.message, "error");
+            }
+        }
+
+        async function asymVerify() {
+            if (!currentAsymKeyPair) return showToast("Générez d'abord une paire de clés.", "error");
+            const algo = document.getElementById('asym-algo').value;
+            try {
+                const msg = document.getElementById('asym-message').value;
+                const sigB64 = document.getElementById('asym-output').value.trim();
+                const encoded = new TextEncoder().encode(msg);
+                const sigBuf = base64ToBuf(sigB64);
+
+                const verifyParams = algo === 'ECDSA'
+                    ? { name: 'ECDSA', hash: { name: 'SHA-256' } }
+                    : { name: 'RSA-PSS', saltLength: 32 };
+
+                const isValid = await crypto.subtle.verify(verifyParams, currentAsymKeyPair.publicKey, sigBuf, encoded);
+                if (isValid) {
+                    setAsymStatus("SIGNATURE VALIDE : L'intégrité et l'authenticité du message sont prouvées !", "success");
+                    showToast("Signature authentique !");
+                } else {
+                    setAsymStatus("SIGNATURE INVALIDE : Le message ou la signature a été altéré !", "error");
+                    showToast("Signature invalide !", "error");
+                }
+            } catch (e) {
+                setAsymStatus("Format de signature invalide pour la vérification.", "error");
+            }
+        }
+
+        // =====================================================================
+        // 4. LOGIQUE CHIFFREMENTS CLASSIQUES & HISTORIQUES
+        // =====================================================================
+        function updateClassicUI() {
+            const algo = document.getElementById('classic-algo').value;
+            ['caesar', 'vigenere', 'railfence', 'affine'].forEach(p => {
+                document.getElementById(`param-${p}`).classList.add('hidden');
+            });
+            if (document.getElementById(`param-${algo}`)) {
+                document.getElementById(`param-${algo}`).classList.remove('hidden');
+            }
+            runClassical();
+        }
+
+        function caesarCipher(text, shift) {
+            shift = ((shift % 26) + 26) % 26;
+            return text.replace(/[a-zA-Z]/g, c => {
+                const base = c <= 'Z' ? 65 : 97;
+                return String.fromCharCode(((c.charCodeAt(0) - base + shift) % 26) + base);
+            });
+        }
+
+        function vigenereCipher(text, key, decrypt = false) {
+            const cleanKey = key.toUpperCase().replace(/[^A-Z]/g, '');
+            if (!cleanKey) return text;
+            let kIdx = 0;
+            return text.replace(/[a-zA-Z]/g, c => {
+                const base = c <= 'Z' ? 65 : 97;
+                const shift = cleanKey.charCodeAt(kIdx % cleanKey.length) - 65;
+                kIdx++;
+                const effShift = decrypt ? (26 - shift) : shift;
+                return String.fromCharCode(((c.charCodeAt(0) - base + effShift) % 26) + base);
+            });
+        }
+
+        function atbashCipher(text) {
+            return text.replace(/[a-zA-Z]/g, c => {
+                const base = c <= 'Z' ? 65 : 97;
+                return String.fromCharCode(base + (25 - (c.charCodeAt(0) - base)));
+            });
+        }
+
+        function modInverse(a, m) {
+            a = ((a % m) + m) % m;
+            for (let x = 1; x < m; x++) {
+                if ((a * x) % m === 1) return x;
+            }
+            return 1;
+        }
+
+        function affineCipher(text, a, b, decrypt = false) {
+            const aInv = modInverse(a, 26);
+            return text.replace(/[a-zA-Z]/g, c => {
+                const base = c <= 'Z' ? 65 : 97;
+                const x = c.charCodeAt(0) - base;
+                const res = decrypt
+                    ? (((aInv * (x - b)) % 26) + 26) % 26
+                    : ((a * x + b) % 26 + 26) % 26;
+                return String.fromCharCode(base + res);
+            });
+        }
+
+        function railFenceCipher(text, rails, decrypt = false) {
+            if (rails < 2 || text.length === 0) return { result: text, grid: [] };
+            const len = text.length;
+            const grid = Array.from({ length: rails }, () => Array(len).fill('·'));
+
+            let row = 0, dir = 1;
+            const pattern = [];
+            for (let col = 0; col < len; col++) {
+                pattern.push(row);
+                row += dir;
+                if (row === rails - 1 || row === 0) dir *= -1;
+            }
+
+            if (!decrypt) {
+                for (let col = 0; col < len; col++) {
+                    grid[pattern[col]][col] = text[col];
+                }
+                let result = '';
+                for (let r = 0; r < rails; r++) {
+                    for (let c = 0; c < len; c++) {
+                        if (grid[r][c] !== '·') result += grid[r][c];
+                    }
+                }
+                return { result, grid };
+            } else {
+                for (let col = 0; col < len; col++) grid[pattern[col]][col] = '*';
+                let idx = 0;
+                for (let r = 0; r < rails; r++) {
+                    for (let c = 0; c < len; c++) {
+                        if (grid[r][c] === '*') grid[r][c] = text[idx++];
+                    }
+                }
+                let result = '';
+                for (let col = 0; col < len; col++) result += grid[pattern[col]][col];
+                return { result, grid };
+            }
+        }
+
+        function runClassical() {
+            const algo = document.getElementById('classic-algo').value;
+            const input = document.getElementById('classic-input').value;
+            const dir = document.querySelector('input[name="classic-dir"]:checked').value;
+            const isDecrypt = dir === 'decrypt';
+            const outEl = document.getElementById('classic-output');
+            const extraTitle = document.getElementById('classic-extra-title');
+            const extraContent = document.getElementById('classic-extra-content');
+
+            if (algo === 'caesar') {
+                const shift = parseInt(document.getElementById('caesar-shift').value, 10);
+                outEl.value = caesarCipher(input, isDecrypt ? -shift : shift);
+                extraTitle.innerHTML = `<i data-lucide="eye" class="w-3.5 h-3.5"></i> Attaque par Force Brute (Les 25 décalages possibles)`;
+                let html = '';
+                for (let s = 1; s <= 25; s++) {
+                    const attempt = caesarCipher(input, -s);
+                    const highlight = s === shift ? 'text-amber-400 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded' : 'text-slate-400';
+                    html += `<div class="flex gap-3 ${highlight}"><span class="w-14 shrink-0">ROT-${String(s).padStart(2, '0')}:</span><span class="truncate">${attempt}</span></div>`;
+                }
+                extraContent.innerHTML = html;
+            } else if (algo === 'vigenere') {
+                const key = document.getElementById('vigenere-key').value;
+                outEl.value = vigenereCipher(input, key, isDecrypt);
+                extraTitle.innerHTML = `<i data-lucide="grid" class="w-3.5 h-3.5"></i> Correspondance Clé Répétée`;
+                const cleanKey = (key.toUpperCase().replace(/[^A-Z]/g, '') || 'A');
+                let keyStream = '';
+                let kIdx = 0;
+                for (const ch of input) {
+                    if (/[a-zA-Z]/.test(ch)) keyStream += cleanKey[kIdx++ % cleanKey.length];
+                    else keyStream += ' ';
+                }
+                extraContent.innerHTML = `<div class="text-slate-400">Texte : ${input}</div><div class="text-amber-400">Clé   : ${keyStream}</div><div class="text-emerald-400">Sortie: ${outEl.value}</div>`;
+            } else if (algo === 'railfence') {
+                const rails = parseInt(document.getElementById('rail-count').value, 10);
+                const { result, grid } = railFenceCipher(input, rails, isDecrypt);
+                outEl.value = result;
+                extraTitle.innerHTML = `<i data-lucide="git-commit" class="w-3.5 h-3.5"></i> Visualisation en Zigzag (${rails} rails)`;
+                extraContent.innerHTML = grid.map(row =>
+                    `<div class="tracking-widest whitespace-pre">${row.map(ch => ch === '·' ? '<span class="text-slate-700">·</span>' : `<span class="text-amber-400 font-bold">${ch}</span>`).join('')}</div>`
+                ).join('');
+            } else if (algo === 'affine') {
+                const a = parseInt(document.getElementById('affine-a').value, 10);
+                const b = parseInt(document.getElementById('affine-b').value, 10) || 0;
+                outEl.value = affineCipher(input, a, b, isDecrypt);
+                extraTitle.innerHTML = `<i data-lucide="function-square" class="w-3.5 h-3.5"></i> Formule Mathématique`;
+                extraContent.innerHTML = `<div class="text-slate-300">Chiffrement : <code class="text-amber-400">E(x) = (${a}x + ${b}) mod 26</code></div><div class="text-slate-300 mt-1">Déchiffrement : <code class="text-cyan-400">D(y) = ${modInverse(a, 26)}(y - ${b}) mod 26</code></div>`;
+            } else if (algo === 'atbash') {
+                outEl.value = atbashCipher(input);
+                extraTitle.innerHTML = `<i data-lucide="repeat" class="w-3.5 h-3.5"></i> Table de Substitution Symétrique`;
+                extraContent.innerHTML = `<div class="text-slate-400">A B C D E F G H I J K L M</div><div class="text-amber-400">Z Y X W V U T S R Q P O N</div>`;
+            } else if (algo === 'rot13') {
+                outEl.value = caesarCipher(input, 13);
+                extraTitle.innerHTML = `<i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Propriété Involutive`;
+                extraContent.innerHTML = `<div class="text-slate-300">ROT13 est son propre inverse : <code class="text-emerald-400">ROT13(ROT13(x)) = x</code></div>`;
+            }
+            lucide.createIcons({ root: extraTitle });
+        }
+
+        // =====================================================================
+        // 5. LOGIQUE ENCODAGES & ANALYSEUR D'ENTROPIE
+        // =====================================================================
+        const MORSE_MAP = {
+            'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.',
+            'G': '--.', 'H': '....', 'I': '..', 'J': '.---', 'K': '-.-', 'L': '.-..',
+            'M': '--', 'N': '-.', 'O': '---', 'P': '.--.', 'Q': '--.-', 'R': '.-.',
+            'S': '...', 'T': '-', 'U': '..-', 'V': '...-', 'W': '.--', 'X': '-..-',
+            'Y': '-.--', 'Z': '--..', '0': '-----', '1': '.----', '2': '..---',
+            '3': '...--', '4': '....-', '5': '.....', '6': '-....', '7': '--...',
+            '8': '---..', '9': '----.', '.': '.-.-.-', ',': '--..--', '?': '..--..',
+            '!': '-.-.--', ' ': '/'
+        };
+
+        function updateEncodings() {
+            const text = document.getElementById('enc-input').value;
+            const bytes = new TextEncoder().encode(text);
+
+            // Base64 UTF-8 safe
+            document.getElementById('enc-base64').value = bufToBase64(bytes);
+
+            // Hex
+            document.getElementById('enc-hex').value = Array.from(bytes).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+
+            // Binary
+            document.getElementById('enc-bin').value = Array.from(bytes).map(b => b.toString(2).padStart(8, '0')).join(' ');
+
+            // URL Encode
+            document.getElementById('enc-url').value = encodeURIComponent(text);
+
+            // Morse
+            const normalized = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+            document.getElementById('enc-morse').value = normalized.split('').map(ch => MORSE_MAP[ch] || ch).join(' ');
+        }
+
+        function formatDuration(seconds) {
+            if (seconds < 0.001) return "Instantané (< 1 ms)";
+            if (seconds < 60) return `${seconds.toFixed(1)} secondes`;
+            const minutes = seconds / 60;
+            if (minutes < 60) return `${minutes.toFixed(1)} minutes`;
+            const hours = minutes / 60;
+            if (hours < 24) return `${hours.toFixed(1)} heures`;
+            const days = hours / 24;
+            if (days < 365) return `${days.toFixed(0)} jours`;
+            const years = days / 365.25;
+            if (years < 1e6) return `${Math.round(years).toLocaleString('fr-FR')} ans`;
+            if (years < 1e9) return `${(years / 1e6).toFixed(1)} millions d'années`;
+            if (years < 1e12) return `${(years / 1e9).toFixed(1)} milliards d'années`;
+            return "Plusieurs âges de l'Univers (∞)";
+        }
+
+        function generateStrongPassword() {
+            const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{}";
+            const arr = new Uint32Array(18);
+            crypto.getRandomValues(arr);
+            let pwd = "";
+            for (let i = 0; i < arr.length; i++) pwd += chars[arr[i] % chars.length];
+            document.getElementById('pwd-input').value = pwd;
+            analyzePassword();
+        }
+
+        function analyzePassword() {
+            const pwd = document.getElementById('pwd-input').value;
+            let pool = 0;
+            if (/[a-z]/.test(pwd)) pool += 26;
+            if (/[A-Z]/.test(pwd)) pool += 26;
+            if (/[0-9]/.test(pwd)) pool += 10;
+            if (/[^a-zA-Z0-9]/.test(pwd)) pool += 32;
+
+            const entropy = pwd.length > 0 && pool > 0 ? pwd.length * Math.log2(pool) : 0;
+            const combinations = Math.pow(2, entropy);
+
+            document.getElementById('pwd-pool-size').textContent = `${pool} caractères`;
+            document.getElementById('pwd-entropy-val').textContent = `${entropy.toFixed(1)} bits d'entropie`;
+            document.getElementById('pwd-combinations').textContent = entropy > 100
+                ? `~2^${Math.round(entropy)}`
+                : Math.round(combinations).toLocaleString('fr-FR');
+
+            const bar = document.getElementById('pwd-strength-bar');
+            const label = document.getElementById('pwd-strength-label');
+            const pct = Math.min(100, (entropy / 128) * 100);
+            bar.style.width = `${pct}%`;
+
+            if (entropy < 35) {
+                bar.className = "h-full bg-rose-500 transition-all duration-300";
+                label.className = "font-semibold text-rose-400";
+                label.textContent = "Robustesse : Très Faible";
+            } else if (entropy < 60) {
+                bar.className = "h-full bg-amber-500 transition-all duration-300";
+                label.className = "font-semibold text-amber-400";
+                label.textContent = "Robustesse : Moyenne";
+            } else if (entropy < 85) {
+                bar.className = "h-full bg-cyan-500 transition-all duration-300";
+                label.className = "font-semibold text-cyan-400";
+                label.textContent = "Robustesse : Forte";
+            } else {
+                bar.className = "h-full bg-emerald-500 transition-all duration-300";
+                label.className = "font-semibold text-emerald-400";
+                label.textContent = "Robustesse : Cryptographique";
+            }
+
+            // Estimation temps moyen (50% de l'espace de recherche)
+            const halfSpace = combinations / 2;
+            document.getElementById('crack-online').textContent = formatDuration(halfSpace / 1e3);
+            document.getElementById('crack-gpu').textContent = formatDuration(halfSpace / 1e10);
+            document.getElementById('crack-asic').textContent = formatDuration(halfSpace / 1e12);
+        }
+
+        // Initialisation au chargement
+        window.onload = function () {
+            updateAllHashes();
+            updateSymUI();
+            runClassical();
+            updateEncodings();
+            analyzePassword();
+        };
+    </script>
+</body>
+</html>
